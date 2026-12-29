@@ -6,9 +6,16 @@ Windows 64 位用户选择 `Windows-x64.msi`。Mac 用户可在“关于本机�
 
 ## 发布新版本
 
-1. 更新 `package.json` 的 `version`，将改动推送到 `master`。
-2. 在 GitHub 的 **Actions → Build release → Run workflow** 中选择 `master` 并运行。
-3. 三个安装包通过检查后，工作流会生成以 `v` 加版本号命名的 Release 草稿，并附上 `SHA256SUMS.txt`。在 **Releases** 中核对附件和说明，点击 **Publish release** 发布。
+在要发布的提交上创建并推送新标签，例如：
+
+```bash
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+推送以 `v` 开头的新标签后，[GitHub Actions](https://github.com/781574155/nassasi-electron/actions/workflows/release.yml) 会自动构建并校验三个安装包。全部通过后，工作流会将安装包和 `SHA256SUMS.txt` 发布到对应标签的 GitHub Release。
+
+建议使用 `v主版本.次版本.修订号`。工作流会在构建时将标签中的版本号写入 `package.json`，无需手动修改或提交版本号。对于 `vnightly` 这类不含标准版本号的标签，安装包沿用仓库中 `package.json` 的版本号。
 
 ## Windows 本地打包
 

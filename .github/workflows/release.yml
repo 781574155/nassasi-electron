@@ -1,6 +1,9 @@
-name: Build release
+name: Publish release
 
-on: workflow_dispatch
+on:
+  push:
+    tags:
+      - 'v*'
 
 permissions:
   contents: read
@@ -9,6 +12,7 @@ concurrency: release-${{ github.ref }}
 
 jobs:
   build:
+    if: github.event.created
     strategy:
       fail-fast: false
       matrix:
@@ -34,6 +38,15 @@ jobs:
       - uses: pnpm/action-setup@v4
         with:
           version: 10.32.1
+      - name: Use the tag version for this build
+        shell: bash
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+].+)?$ ]]; then
+            npm version "$version" --no-git-tag-version --allow-same-version --ignore-scripts --package-lock=false
+          else
+            echo "::warning::Non-standard tag. Keeping the installer version from package.json."
+          fi
       - run: pnpm install --frozen-lockfile
       - name: Locate WiX 3 and Chinese installer resources
         if: runner.os == 'Windows'
@@ -73,7 +86,7 @@ jobs:
           compression-level: 0
           retention-days: 3
 
-  draft:
+  publish:
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -86,15 +99,16 @@ jobs:
         with:
           path: installers
           merge-multiple: true
-      - name: Create GitHub Release draft
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v$(jq -r .version package.json)"
+          tag="$GITHUB_REF_NAME"
+          asset_tag=${tag//[^a-zA-Z0-9._-]/-}
           cd installers
           for asset in Windows-x64.msi macOS-arm64.dmg macOS-x64.dmg; do
-            mv "Nassa-$asset" "Nassa-$tag-$asset"
+            mv "Nassa-$asset" "Nassa-$asset_tag-$asset"
           done
           sha256sum *.msi *.dmg > SHA256SUMS.txt
-          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Nassa $tag" \
+          gh release create "$tag" --verify-tag --title "Nassa $tag" \
             --notes-file ../.github/release-notes.md *.msi *.dmg SHA256SUMS.txt
