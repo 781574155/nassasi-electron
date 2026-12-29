@@ -1,0 +1,100 @@
+name: Build release
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency: release-${{ github.ref }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            arch: x64
+            asset: Windows-x64.msi
+          - os: macos-latest
+            arch: arm64
+            asset: macOS-arm64.dmg
+          - os: macos-latest
+            arch: x64
+            asset: macOS-x64.dmg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+      - run: pnpm install --frozen-lockfile
+      - name: Locate WiX 3 and Chinese installer resources
+        if: runner.os == 'Windows'
+        run: |
+          if (!(Test-Path "$env:WIX\SDK\wixui\WixUI_zh-CN.wxl")) {
+            choco install wixtoolset --version=3.14.1 -y
+            $env:WIX = "${env:ProgramFiles(x86)}\WiX Toolset v3.14"
+          }
+          Get-Item "$env:WIX\SDK\wixui\WixUI_zh-CN.wxl" -ErrorAction Stop
+          "WIX=$env:WIX" >> $env:GITHUB_ENV
+          "$env:WIX\bin" >> $env:GITHUB_PATH
+      - run: pnpm exec electron-forge make --arch=${{ matrix.arch }}
+      - name: Check MSI architecture
+        if: runner.os == 'Windows'
+        run: |
+          $msi = Get-Item out/make/wix/x64/Nassa.msi
+          $installer = New-Object -ComObject WindowsInstaller.Installer
+          $info = $installer.SummaryInformation($msi.FullName, 0)
+          if ($info.Property(7) -notlike 'x64;*') { throw 'Expected an x64 MSI' }
+          Copy-Item $msi.FullName "Nassa-${{ matrix.asset }}"
+      - name: Check DMG and bundled application
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil verify out/make/Nassa.dmg
+          mount="$RUNNER_TEMP/dmg"
+          hdiutil attach out/make/Nassa.dmg -readonly -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          codesign --verify --deep --strict "$mount/Nassa.app"
+          arch=${{ matrix.arch }}
+          test "$(lipo -archs "$mount/Nassa.app/Contents/MacOS/Nassa")" = "${arch/x64/x86_64}"
+          cp out/make/Nassa.dmg "Nassa-${{ matrix.asset }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: Nassa-${{ matrix.asset }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Create GitHub Release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(jq -r .version package.json)"
+          cd installers
+          for asset in Windows-x64.msi macOS-arm64.dmg macOS-x64.dmg; do
+            mv "Nassa-$asset" "Nassa-$tag-$asset"
+          done
+          sha256sum *.msi *.dmg > SHA256SUMS.txt
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Nassa $tag" \
+            --notes-file ../.github/release-notes.md *.msi *.dmg SHA256SUMS.txt
