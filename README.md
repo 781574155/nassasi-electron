@@ -4,15 +4,17 @@ Nassa 是一个影视创作平台。桌面客户端支持 Windows 和 macOS，�
 
 **[下载桌面客户端](https://github.com/781574155/nassasi-electron/releases/latest)** · [使用网页版](https://www.nassasi.com/) · [反馈问题](https://github.com/781574155/nassasi-electron/issues)
 
-## 下载与安装
+## 系统要求与安装
 
 打开[最新版本发布页](https://github.com/781574155/nassasi-electron/releases/latest)，在 **Assets** 中选择适合你电脑的安装包。
 
-| 你的电脑 | 安装包文件名后缀 | 安装方式 |
-| --- | --- | --- |
-| Windows 64 位（Intel 或 AMD） | `Windows-x64.msi` | 双击安装包，按向导完成安装 |
-| Mac（Apple 芯片，如 M1、M2） | `macOS-arm64.dmg` | 打开磁盘映像，将 Nassa 拖入“应用程序” |
-| Mac（Intel 处理器） | `macOS-x64.dmg` | 打开磁盘映像，将 Nassa 拖入“应用程序” |
+| 操作系统 | 处理器 | 安装包文件名后缀 | 安装方式 |
+| --- | --- | --- | --- |
+| Windows 10 或 11（64 位） | Intel 或 AMD（x64） | `Windows-x64.msi` | 双击安装包，按向导完成安装 |
+| macOS 12 或更高版本 | Apple 芯片（如 M1、M2） | `macOS-arm64.dmg` | 打开磁盘映像，将 Nassa 拖入“应用程序” |
+| macOS 12 或更高版本 | Intel | `macOS-x64.dmg` | 打开磁盘映像，将 Nassa 拖入“应用程序” |
+
+当前桌面客户端**不支持 Windows 7、8、8.1、32 位 Windows 以及 macOS 11 或更早版本**。
 
 不确定 Mac 用的是哪种芯片？打开苹果菜单中的 **关于本机**，查看“芯片”或“处理器”一栏。
 
